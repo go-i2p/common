@@ -644,6 +644,35 @@ func TestIdentHashRoundTripConsistency(t *testing.T) {
 	assert.Equal(t, hash1, hash2, "IdentHash should be consistent across serialize/deserialize")
 }
 
+// TestIdentHashIsRemembered verifies that a parsed RouterInfo does not calculate
+// its hash again, and neither do its copies.
+func TestIdentHashIsRemembered(t *testing.T) {
+	parsed := parsedTestRouterInfo(t)
+	copied := parsed
+	assert.Zero(t, testing.AllocsPerRun(100, func() {
+		_, _ = parsed.IdentHash()
+		_, _ = copied.IdentHash()
+	}))
+}
+
+func BenchmarkIdentHash(b *testing.B) {
+	parsed := parsedTestRouterInfo(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		_, _ = parsed.IdentHash()
+	}
+}
+
+func parsedTestRouterInfo(tb testing.TB) RouterInfo {
+	ri, err := generateTestRouterInfoForFuzz()
+	require.NoError(tb, err)
+	raw, err := ri.Bytes()
+	require.NoError(tb, err)
+	parsed, _, err := ReadRouterInfo(raw)
+	require.NoError(tb, err)
+	return parsed
+}
+
 func TestIdentHashNilIdentity(t *testing.T) {
 	ri := &RouterInfo{}
 	_, err := ri.IdentHash()

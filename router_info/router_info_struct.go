@@ -121,6 +121,8 @@ type RouterInfo struct {
 	receivedSignedPayload []byte
 
 	signedPayloadCache []byte // exact bytes over which signature was computed
+
+	identHash *data.Hash // hash of router_identity, set at parse time
 }
 
 // NewRouterInfo creates a new RouterInfo with the specified parameters.
@@ -423,6 +425,10 @@ func (router_info *RouterInfo) RouterIdentity() *router_identity.RouterIdentity 
 
 // IdentHash returns the identity hash (sha256 sum) for this RouterInfo.
 func (router_info *RouterInfo) IdentHash() (data.Hash, error) {
+	if router_info.identHash != nil {
+		return *router_info.identHash, nil
+	}
+
 	log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.IdentHash"}).Debug("Calculating IdentHash for RouterInfo")
 
 	// Check if router_identity is nil (e.g., uninitialized RouterInfo in tests)
@@ -890,6 +896,9 @@ func parseRouterInfoCore(bytes []byte) (info RouterInfo, remainder []byte, err e
 			"reason":       "not enough data",
 		}).Error("error parsing router info")
 		return info, remainder, err
+	}
+	if hash, hashErr := info.router_identity.Hash(); hashErr == nil {
+		info.identHash = (*data.Hash)(&hash)
 	}
 
 	info.published, remainder, err = data.NewDate(remainder)
