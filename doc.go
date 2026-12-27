@@ -239,9 +239,10 @@
 // following legacy cryptographic algorithms, which are deprecated in the I2P
 // specification as of version 0.9.58 (the Ed25519 mandate release):
 //
-//   - **DSA-SHA1** (signing type 0): structures using this algorithm parse
-//     correctly, but `VerifySignature()` and related methods return an explicit
-//     "legacy unsupported signature type" error.
+//   - **DSA-SHA1** (signing type 0): lease sets of old destinations can be
+//     parsed and verified, but not created. For a RouterInfo,
+//     `VerifySignature()` returns an explicit "legacy unsupported signature
+//     type" error.
 //   - **RSA-SHA256-2048** (signing type 4), **RSA-SHA384-3072** (type 5),
 //     **RSA-SHA512-4096** (type 6): rejected outright, unlike DSA-SHA1.
 //     `ReadRouterIdentity`/`NewRouterIdentity` and `ReadDestination`/
@@ -252,9 +253,8 @@
 //   - **RedDSA** (signing type 11): permitted for Destinations and encrypted
 //     lease sets, but rejected for RouterIdentities.
 //
-// Legacy LeaseSet (v1) structures with a NULL certificate (implying DSA-SHA1)
-// are rejected with `ErrLegacyCryptoNotSupported` rather than parsed, as they
-// cannot be verified with modern algorithms.
+// Creating a legacy LeaseSet (v1) for a destination with a NULL certificate
+// (implying DSA-SHA1) fails with `ErrLegacyCryptoNotSupported`.
 //
 // ## Inbound Parsing vs. Outbound Publishing
 //
