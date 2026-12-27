@@ -301,6 +301,42 @@ func TestShouldStopParsingSentinelErrors(t *testing.T) {
 	})
 }
 
+// TestMappingValuesGet verifies the lookup of present, missing and invalid keys.
+func TestMappingValuesGet(t *testing.T) {
+	mv := NewMappingValues(3)
+	mv, err := mv.Add("caps", "LR")
+	require.NoError(t, err)
+	mv, err = mv.Add("empty", "")
+	require.NoError(t, err)
+	mv = append(mv, [2]I2PString{{5, 'b', 'a', 'd'}, {1, 'x'}})
+
+	key := func(s string) I2PString {
+		k, err := ToI2PString(s)
+		require.NoError(t, err)
+		return k
+	}
+	assert.Equal(t, key("LR"), mv.Get(key("caps")))
+	assert.Equal(t, key(""), mv.Get(key("empty")))
+	assert.Nil(t, mv.Get(key("cap")))
+	assert.Nil(t, mv.Get(nil))
+	assert.Nil(t, mv.Get(I2PString{5, 'b', 'a', 'd'}))
+}
+
+// BenchmarkMappingValuesGet benchmarks the lookup of the last of six keys.
+func BenchmarkMappingValuesGet(b *testing.B) {
+	mv := NewMappingValues(6)
+	for _, k := range []string{"caps", "core.version", "netId", "netdb.knownLeaseSets", "netdb.knownRouters", "router.version"} {
+		mv, _ = mv.Add(k, "0.9.67")
+	}
+	key, _ := ToI2PString("router.version")
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = mv.Get(key)
+	}
+}
+
 // BenchmarkNewMappingValues benchmarks constructor performance.
 func BenchmarkNewMappingValues(b *testing.B) {
 	for i := 0; i < b.N; i++ {

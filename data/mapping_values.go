@@ -1,6 +1,7 @@
 package data
 
 import (
+	"bytes"
 	"errors"
 	"sort"
 
@@ -179,33 +180,15 @@ func (mv MappingValues) IsValid() bool {
 
 // Get retrieves the value for a given key from MappingValues.
 func (m MappingValues) Get(key I2PString) I2PString {
-	keyBytes, err := key.Data()
-	if err != nil {
+	if _, err := key.Length(); err != nil {
 		log.WithFields(logger.Fields{"pkg": "data", "func": "MappingValues.Get"}).WithError(err).Error("Failed to extract key data in MappingValues.Get()")
 		return nil
 	}
-	log.WithFields(logger.Fields{
-		"pkg": "data", "func": "MappingValues.Get",
-		"key": string(keyBytes),
-	}).Debug("Searching for key in MappingValues")
 	for _, pair := range m {
-		kb, err := pair[0].Data()
-		if err != nil {
-			continue
-		}
-		if kb == keyBytes {
-			log.WithFields(logger.Fields{
-				"pkg": "data", "func": "MappingValues.Get",
-				"key":   string(keyBytes),
-				"value": string(pair[1][1:]),
-			}).Debug("Found matching key in MappingValues")
+		if bytes.Equal(pair[0], key) {
 			return pair[1]
 		}
 	}
-	log.WithFields(logger.Fields{
-		"pkg": "data", "func": "MappingValues.Get",
-		"key": string(keyBytes),
-	}).Debug("Key not found in MappingValues")
 	return nil
 }
 
