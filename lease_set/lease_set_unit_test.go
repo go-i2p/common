@@ -11,7 +11,9 @@ import (
 	"github.com/go-i2p/common/data"
 	"github.com/go-i2p/common/key_certificate"
 	"github.com/go-i2p/common/lease"
+	"github.com/go-i2p/crypto/dsa"
 	elgamal "github.com/go-i2p/crypto/elg"
+	"github.com/go-i2p/crypto/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -442,15 +444,52 @@ func TestUnit_ConstructSigningKeyNullCert(t *testing.T) {
 	cert, err := certificate.NewCertificateWithType(certificate.CERT_NULL, nil)
 	require.NoError(t, err)
 
-	keyData := make([]byte, 128)
-	_, err = rand.Read(keyData)
+	_, public := generateDSAKey(t)
+	key, err := constructSigningKey(public, cert, certificate.CERT_NULL)
+	require.NoError(t, err)
+	assert.IsType(t, dsa.DSAPublicKey{}, key)
+	assert.Equal(t, public, key.Bytes())
+
+	_, err = constructSigningKey(make([]byte, 128), cert, certificate.CERT_NULL)
+	assert.Error(t, err, "zero is not a DSA key")
+}
+
+func TestUnit_VerifyDSALeaseSet(t *testing.T) {
+	private, public := generateDSAKey(t)
+	encryptionKey, _, err := elgamal.GenerateKeyPair()
+	require.NoError(t, err)
+	encryption := encryptionKey.(elgamal.ElgPublicKey)
+
+	// Destination with a NULL certificate, encryption key, signing key, one lease.
+	wire := append(encryption.Bytes(), public...)
+	wire = append(wire, certificate.CERT_NULL, 0, 0)
+	wire = append(wire, encryption.Bytes()...)
+	wire = append(wire, public...)
+	wire = append(wire, 1)
+	wire = append(wire, bytes.Repeat([]byte{1}, lease.LEASE_SIZE)...)
+	signer, err := private.NewSigner()
+	require.NoError(t, err)
+	signature, err := signer.Sign(wire)
 	require.NoError(t, err)
 
-	// NULL cert implies DSA-SHA1, which is legacy crypto — must be rejected.
-	_, err = constructSigningKey(keyData, cert, certificate.CERT_NULL)
-	require.Error(t, err)
-	assert.ErrorIs(t, err, ErrLegacyCryptoNotSupported,
-		"constructSigningKey should reject NULL cert (legacy DSA-SHA1)")
+	leaseSet, err := ReadLeaseSet(append(bytes.Clone(wire), signature...))
+	require.NoError(t, err)
+	assert.NoError(t, leaseSet.Verify())
+
+	wire[len(wire)-1] ^= 1
+	leaseSet, err = ReadLeaseSet(append(wire, signature...))
+	require.NoError(t, err)
+	assert.Error(t, leaseSet.Verify())
+}
+
+// generateDSAKey returns a DSA private key and the bytes of its public key.
+func generateDSAKey(t *testing.T) (types.SigningPrivateKey, []byte) {
+	t.Helper()
+	private, err := dsa.DSAPrivateKey{}.Generate()
+	require.NoError(t, err)
+	public, err := private.Public()
+	require.NoError(t, err)
+	return private, public.Bytes()
 }
 
 // --- Bytes() invariant guard ---

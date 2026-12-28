@@ -48,10 +48,10 @@ var (
 	// all zero bytes, which is cryptographically invalid.
 	ErrAllZeroEncryptionKey = oops.Errorf("encryption key is all zeros (cryptographically invalid)")
 
-	// ErrLegacyCryptoNotSupported is returned when a LeaseSet uses a NULL
-	// certificate (implying DSA-SHA1 signing), which is legacy crypto that
-	// this implementation does not support. Use KEY certificates with
-	// modern algorithms (Ed25519, etc.) instead.
+	// ErrLegacyCryptoNotSupported is returned when a LeaseSet is created for a
+	// destination with a NULL certificate (implying DSA-SHA1 signing). Those can
+	// only be parsed and verified. Use KEY certificates with modern algorithms
+	// (Ed25519, etc.) instead.
 	ErrLegacyCryptoNotSupported = oops.Errorf("NULL certificate (DSA-SHA1) is legacy crypto and not supported; use KEY certificate with modern algorithms")
 
 	// ErrSigningKeySizeMismatch is returned when a LeaseSet's signing key

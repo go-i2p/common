@@ -317,14 +317,13 @@ func ParseOfflineSignatureField(
 }
 
 // CheckLegacySignatureType returns an error for signature types this library
-// intentionally does not support for signing or verification: DSA-SHA1 (0) and
-// the RSA variants (4/5/6), all deprecated since I2P 0.9.58. Structures that
-// carry these types still parse; only the cryptographic operations are
-// refused. Returns nil for supported types.
+// intentionally does not support for signing or verification: the RSA variants
+// (4/5/6), deprecated since I2P 0.9.58. Structures that carry these types still
+// parse; only the cryptographic operations are refused. DSA-SHA1 (0) is
+// supported for verification only, since old destinations still use it.
+// Returns nil for supported types.
 func CheckLegacySignatureType(sigType int) error {
 	switch sigType {
-	case sig.SIGNATURE_TYPE_DSA_SHA1:
-		return oops.Errorf("legacy unsupported signature type: DSA_SHA1 (type %d) is deprecated since 0.9.58", sigType)
 	case sig.SIGNATURE_TYPE_RSA_SHA256_2048,
 		sig.SIGNATURE_TYPE_RSA_SHA384_3072,
 		sig.SIGNATURE_TYPE_RSA_SHA512_4096:
@@ -339,7 +338,7 @@ func CheckLegacySignatureType(sigType int) error {
 // → verify → log" tail shared across all lease set Verify() methods.
 //
 // sigType is the declared signature type; legacy types this library does not
-// support for signing/verification (DSA-SHA1 and the RSA variants, deprecated
+// support for signing/verification (the RSA variants, deprecated
 // since 0.9.58) are rejected here with an explicit "legacy unsupported
 // signature type" error rather than dispatched to a verifier, per the declared
 // scope in the package documentation.

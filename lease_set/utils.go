@@ -8,6 +8,7 @@ import (
 	"github.com/go-i2p/common/keys_and_cert"
 	"github.com/go-i2p/common/lease"
 	sig "github.com/go-i2p/common/signature"
+	"github.com/go-i2p/crypto/dsa"
 	elgamal "github.com/go-i2p/crypto/elg"
 	"github.com/go-i2p/crypto/types"
 	"github.com/go-i2p/logger"
@@ -264,8 +265,7 @@ func determineSigningKeySize(cert *certificate.Certificate, kind int) int {
 }
 
 // constructSigningKey builds the appropriate signing key based on certificate type.
-// Only KEY certificates with modern algorithms are supported; NULL certificates
-// (implying DSA-SHA1) are rejected as legacy crypto.
+// NULL certificates imply DSA-SHA1, other certificates are rejected.
 func constructSigningKey(keyData []byte, cert *certificate.Certificate, kind int) (types.SigningPublicKey, error) {
 	if kind == certificate.CERT_KEY {
 		keyCert, err := key_certificate.KeyCertificateFromCertificate(cert)
@@ -276,6 +276,14 @@ func constructSigningKey(keyData []byte, cert *certificate.Certificate, kind int
 			}
 			return signingKey, nil
 		}
+	}
+
+	if kind == certificate.CERT_NULL {
+		signingKey, err := dsa.NewDSAPublicKey(keyData)
+		if err != nil {
+			return nil, oops.Errorf("failed to construct signing key: %w", err)
+		}
+		return signingKey, nil
 	}
 
 	return nil, ErrLegacyCryptoNotSupported
