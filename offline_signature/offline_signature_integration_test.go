@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-i2p/common/key_certificate"
 	"github.com/go-i2p/common/signature"
+	"github.com/go-i2p/crypto/dsa"
 	cryptoRed25519 "github.com/go-i2p/crypto/red25519"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -195,17 +196,17 @@ func TestVerifySignatureRedDSARejectsEd25519Sig(t *testing.T) {
 
 func TestVerifySignatureUnsupportedType(t *testing.T) {
 	dsaKey := make([]byte, key_certificate.KEYCERT_SIGN_DSA_SHA1_SIZE)
-	dsaSig := make([]byte, signature.DSA_SHA1_SIZE)
+	rsaSig := make([]byte, signature.RSA_SHA256_2048_SIZE)
 
 	offlineSig, err := NewOfflineSignature(
 		uint32(time.Now().UTC().Add(24*time.Hour).Unix()),
 		key_certificate.KEYCERT_SIGN_DSA_SHA1,
-		dsaKey, dsaSig,
-		signature.SIGNATURE_TYPE_DSA_SHA1,
+		dsaKey, rsaSig,
+		signature.SIGNATURE_TYPE_RSA_SHA256_2048,
 	)
 	require.NoError(t, err)
 
-	_, err = offlineSig.VerifySignature(make([]byte, 128))
+	_, err = offlineSig.VerifySignature(make([]byte, 256))
 	assert.Error(t, err, "should error for unsupported destination type")
 	assert.Contains(t, err.Error(), "not implemented", "error should mention not implemented")
 }
@@ -640,8 +641,8 @@ func TestRedDSACreateAndVerify(t *testing.T) {
 // VerifySignature type coverage
 // =========================================================================
 
-// TestVerifySignatureLegacyTypes confirms that DSA-SHA1 and RSA destination types
-// return explicit "not implemented" errors (legacy algorithms are not supported).
+// TestVerifySignatureLegacyTypes confirms that RSA destination types return
+// explicit "not implemented" errors (legacy algorithms are not supported).
 func TestVerifySignatureLegacyTypes(t *testing.T) {
 	legacyTypes := []struct {
 		name    string
@@ -649,7 +650,6 @@ func TestVerifySignatureLegacyTypes(t *testing.T) {
 		keySize int
 		sigSize int
 	}{
-		{"DSA_SHA1", signature.SIGNATURE_TYPE_DSA_SHA1, 128, signature.DSA_SHA1_SIZE},
 		{"RSA_2048", signature.SIGNATURE_TYPE_RSA_SHA256_2048, 256, signature.RSA_SHA256_2048_SIZE},
 		{"RSA_3072", signature.SIGNATURE_TYPE_RSA_SHA384_3072, 384, signature.RSA_SHA384_3072_SIZE},
 		{"RSA_4096", signature.SIGNATURE_TYPE_RSA_SHA512_4096, 512, signature.RSA_SHA512_4096_SIZE},
@@ -706,6 +706,33 @@ func TestVerifySignatureECDSAInvalidKey(t *testing.T) {
 			assert.Error(t, verr, "ECDSA type %d with invalid key should return error", tc.sigType)
 		})
 	}
+}
+
+// TestVerifySignatureDSA verifies the offline signature of a destination with a DSA key.
+func TestVerifySignatureDSA(t *testing.T) {
+	private, err := dsa.DSAPrivateKey{}.Generate()
+	require.NoError(t, err)
+	public, err := private.Public()
+	require.NoError(t, err)
+	signer, err := private.NewSigner()
+	require.NoError(t, err)
+
+	transientKey, _, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	expires := uint32(time.Now().Add(24 * time.Hour).Unix())
+	transientType := uint16(key_certificate.KEYCERT_SIGN_ED25519)
+	sig, err := signer.Sign(computeSignedData(expires, transientType, transientKey))
+	require.NoError(t, err)
+
+	verify := func(expires uint32) bool {
+		offlineSig, err := NewOfflineSignature(expires, transientType, transientKey, sig, signature.SIGNATURE_TYPE_DSA_SHA1)
+		require.NoError(t, err)
+		valid, err := offlineSig.VerifySignature(public.Bytes())
+		require.NoError(t, err)
+		return valid
+	}
+	assert.True(t, verify(expires))
+	assert.False(t, verify(expires+1))
 }
 
 // TestCreateOfflineSignatureLegacyDestTypes confirms that DSA-SHA1 and RSA destination

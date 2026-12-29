@@ -47,6 +47,7 @@ import (
 	_ "crypto/sha256"
 	_ "crypto/sha512"
 
+	"github.com/go-i2p/crypto/dsa"
 	cryptoecdsa "github.com/go-i2p/crypto/ecdsa"
 	cryptoed25519 "github.com/go-i2p/crypto/ed25519"
 	cryptorand "github.com/go-i2p/crypto/rand"
@@ -544,8 +545,9 @@ func computeSignedData(expires uint32, sigtype uint16, transientPublicKey []byte
 //   - RedDSA (type 11): verified with the spec's Red25519 VERIFY rule (HStar
 //     challenge + cofactor equation), NOT plain Ed25519
 //   - ECDSA-P256 (type 1), ECDSA-P384 (type 2), ECDSA-P521 (type 3): full ECDSA verification
+//   - DSA-SHA1 (type 0): verification only, since old destinations still use it
 //
-// Legacy types (DSA-SHA1 type 0, RSA types 4-6) return explicit "not supported" errors.
+// RSA types 4-6 return explicit "not supported" errors.
 //
 // NOTE: This function does NOT check expiration. A (true, nil) return means the
 // cryptographic signature is valid, not that the transient key is still current.
@@ -590,8 +592,9 @@ func verifyWithDestinationType(destSigType uint16, pubKey, message, sig []byte) 
 		return verifyECDSA(elliptic.P384(), crypto.SHA384, 48, pubKey, message, sig)
 	case signature.SIGNATURE_TYPE_ECDSA_SHA512_P521:
 		return verifyECDSA(elliptic.P521(), crypto.SHA512, 66, pubKey, message, sig)
-	case signature.SIGNATURE_TYPE_DSA_SHA1,
-		signature.SIGNATURE_TYPE_RSA_SHA256_2048,
+	case signature.SIGNATURE_TYPE_DSA_SHA1:
+		return verifyDSA(pubKey, message, sig)
+	case signature.SIGNATURE_TYPE_RSA_SHA256_2048,
 		signature.SIGNATURE_TYPE_RSA_SHA384_3072,
 		signature.SIGNATURE_TYPE_RSA_SHA512_4096:
 		return false, fmt.Errorf("signature verification not implemented for legacy destination type %d", destSigType)
@@ -665,6 +668,19 @@ func verifyRedDSA(pubKey, message, sig []byte) (bool, error) {
 		return false, nil
 	}
 	return true, nil
+}
+
+// verifyDSA verifies a DSA-SHA1 (type 0) signature.
+func verifyDSA(pubKey, message, sig []byte) (bool, error) {
+	pk, err := dsa.NewDSAPublicKey(pubKey)
+	if err != nil {
+		return false, fmt.Errorf("invalid DSA public key: %w", err)
+	}
+	verifier, err := pk.NewVerifier()
+	if err != nil {
+		return false, fmt.Errorf("failed to create DSA verifier: %w", err)
+	}
+	return verifier.Verify(message, sig) == nil, nil
 }
 
 // verifyEd25519ph performs prehashed Ed25519 (Ed25519ph) signature verification.
