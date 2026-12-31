@@ -577,34 +577,33 @@ func (router_info *RouterInfo) ReSign(publishedTime time.Time, signingPrivateKey
 	return nil
 }
 
-// getOptionString retrieves a string value from the RouterInfo options mapping,
-// reducing duplication between RouterCapabilities and RouterVersion.
-func (router_info *RouterInfo) getOptionString(optionKey, fieldLabel string) string {
-	log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.getOptionString"}).Debug("Retrieving " + fieldLabel)
+// option returns the value of a RouterInfo option, including its length byte,
+// or nil if the option is not set. Peer selection reads options of every known
+// router, so this compares in place and does not allocate.
+func (router_info *RouterInfo) option(key string) data.I2PString {
 	if router_info.options == nil {
-		log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.getOptionString"}).Debug(fieldLabel + " called with nil options, returning empty string")
-		return ""
+		log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.option", "key": key}).Debug("RouterInfo has nil options")
+		return nil
 	}
-	str, err := data.ToI2PString(optionKey)
-	if err != nil {
-		log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.getOptionString"}).WithError(err).Error("Failed to create I2PString for '" + optionKey + "'")
-		return ""
+	for _, pair := range router_info.options.Values() {
+		name := pair[0]
+		if len(name) == len(key)+1 && int(name[0]) == len(key) && string(name[1:]) == key {
+			return pair[1]
+		}
 	}
-	val := string(router_info.options.Values().Get(str))
-	log.WithFields(logger.Fields{"pkg": "router_info", "func": "RouterInfo.getOptionString", fieldLabel: val}).Debug("Retrieved " + fieldLabel)
-	return val
+	return nil
 }
 
 // RouterCapabilities returns the capabilities string for this RouterInfo.
 // Returns an empty string if the options field is nil (e.g. zero-value or failed-parse RouterInfo).
 func (router_info *RouterInfo) RouterCapabilities() string {
-	return router_info.getOptionString("caps", "capabilities")
+	return string(router_info.option("caps"))
 }
 
 // RouterVersion returns the version string for this RouterInfo.
 // Returns an empty string if the options field is nil (e.g. zero-value or failed-parse RouterInfo).
 func (router_info *RouterInfo) RouterVersion() string {
-	return router_info.getOptionString("router.version", "version")
+	return string(router_info.option("router.version"))
 }
 
 // GoodVersion checks if the RouterInfo version is acceptable.
