@@ -6,8 +6,8 @@ github.com/go-i2p/crypto v0.1.70002-0.20261118201949-96ca77ddd35f h1:6krw9lSJVgl
 github.com/go-i2p/crypto v0.1.70002-0.20261118201949-96ca77ddd35f/go.mod h1:i1aSJTkQPPIXK0+i9IjyIsaVLeG63v7uXkXKFlRO/z4=
 github.com/go-i2p/elgamal v0.1.70001 h1:VJhHyf2k6wXAUvxTGKp+79RdT6XckcldHeXaOks4f9E=
 github.com/go-i2p/elgamal v0.1.70001/go.mod h1:rLYRtKMa6JbkiYzSkJhfu8kYe+Xadq/l4Hr4tryEE8M=
-github.com/go-i2p/logger v0.1.70001 h1:t5Nexs02kO6rwzkXQa5YR9wHKYzjVUw2A7e5gNjupgA=
-github.com/go-i2p/logger v0.1.70001/go.mod h1:EO05RdRNr1CEsVV2mYURSF3eVbnkNLrc+na7D4UPVX4=
+github.com/go-i2p/logger v0.1.70002-0.20261228165033-39d2d370badd h1:f8uqnfHa/HYEg3W79b7Ks22PmohEGyavmi2sW+L2jN0=
+github.com/go-i2p/logger v0.1.70002-0.20261228165033-39d2d370badd/go.mod h1:EO05RdRNr1CEsVV2mYURSF3eVbnkNLrc+na7D4UPVX4=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
 github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
 github.com/oklog/ulid/v2 v2.1.2 h1:IEclFb9JNvzYA6MW2SCxbLzcHTVsfqm3PrqGQJH5zec=
