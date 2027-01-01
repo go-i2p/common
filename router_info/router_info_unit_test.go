@@ -3,6 +3,7 @@ package router_info
 import (
 	"bytes"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -677,6 +678,68 @@ func TestIdentHashNilIdentity(t *testing.T) {
 	ri := &RouterInfo{}
 	_, err := ri.IdentHash()
 	assert.Error(t, err)
+}
+
+//
+// Reading single options
+//
+
+func TestOptionMatchesMappingGet(t *testing.T) {
+	str := func(s string) data.I2PString { return append(data.I2PString{byte(len(s))}, s...) }
+	long := strings.Repeat("x", data.STRING_MAX_SIZE)
+	tests := []struct {
+		name  string
+		pairs data.MappingValues
+	}{
+		{"no pairs", nil},
+		{"value", data.MappingValues{{str("netId"), str("2")}, {str("caps"), str("LfR")}}},
+		{"empty value", data.MappingValues{{str("caps"), str("")}}},
+		{"nil value", data.MappingValues{{str("caps"), nil}}},
+		{"longest value", data.MappingValues{{str("caps"), str(long)}}},
+		{"value with wrong length byte", data.MappingValues{{str("caps"), {9, 'L'}}}},
+		{"duplicate keys", data.MappingValues{{str("caps"), str("first")}, {str("caps"), str("second")}}},
+		{"empty and nil keys", data.MappingValues{{str(""), str("a")}, {nil, str("b")}, {{}, str("c")}}},
+		{"other keys", data.MappingValues{{str("cap"), str("a")}, {str("capsx"), str("b")}, {str("Caps"), str("c")}}},
+		{"key length byte too small", data.MappingValues{{{3, 'c', 'a', 'p', 's'}, str("a")}, {str("caps"), str("b")}}},
+		{"key length byte too large", data.MappingValues{{{5, 'c', 'a', 'p', 's'}, str("a")}}},
+		{"key without length byte", data.MappingValues{{data.I2PString("caps"), str("a")}}},
+		{"longest key", data.MappingValues{{str(long), str("a")}}},
+		{"key longer than allowed", data.MappingValues{{append(data.I2PString{0}, long+"x"...), str("a")}}},
+	}
+	keys := []string{"caps", "router.version", "netId", "", long, long + "x"}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ri := &RouterInfo{options: mappingOfPairs(t, tt.pairs)}
+			for _, key := range keys {
+				var want data.I2PString
+				if name, err := data.ToI2PString(key); err == nil {
+					want = tt.pairs.Get(name)
+				}
+				assert.Equal(t, string(want), string(ri.option(key)), "key %.10q", key)
+			}
+		})
+	}
+}
+
+// mappingOfPairs returns a Mapping that holds the pairs as they are, valid or not.
+func mappingOfPairs(t *testing.T, pairs data.MappingValues) *data.Mapping {
+	t.Helper()
+	valid := make(data.MappingValues, len(pairs))
+	for i := range valid {
+		valid[i] = [2]data.I2PString{{0}, {0}}
+	}
+	mapping, err := data.ValuesToMapping(valid)
+	require.NoError(t, err)
+	copy(mapping.Values(), pairs)
+	return mapping
+}
+
+func TestReadingCapsDoesNotAllocate(t *testing.T) {
+	ri := createRouterInfoWithCaps(t, "LfR")
+	assert.Zero(t, testing.AllocsPerRun(100, func() {
+		_ = ri.IsFloodfill()
+		_ = ri.IsMediumCongested()
+	}))
 }
 
 //
